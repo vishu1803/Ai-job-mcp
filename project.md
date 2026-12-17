@@ -1,3 +1,24 @@
+# AMPLIFY-PROD-DATA-MIGRATION-002 — Copy Local PostgreSQL 17 Data to Amplify Production (2026-12-17)
+
+Status: COMPLETE — Copied all 21 non-empty domain tables (`3,034` total rows) from local PostgreSQL 17 (`career_hub_dev`, `127.0.0.1:5433`) into AWS Amplify Gen 3 `production` (`antigravity-career-hub.db.amplify.app`, database `amplify`), preserving `public.app_runtime_secrets` (`1` row) and verifying `ENCRYPTION_MASTER_KEY` decryption compatibility and live production endpoints.
+
+- **Source Resolution & Preconditions**:
+  - Confirmed legacy Aiven hostname `pg-d89177b-vishwanatnishad-6628.h.aivencloud.com` fails DNS resolution (`Non-existent domain`) while `.env.local` targets local PostgreSQL 17 `career_hub_dev` (`127.0.0.1:5433`) using the same `ENCRYPTION_MASTER_KEY` (`SHA-256` prefix `a8ae6e6ee929`) configured in Amplify `production`.
+  - Per explicit user selection, copied from `career_hub_dev` into Amplify `production` after verifying 100% column parity across all `35` copyable `public` tables (`COL_ONLY_IN_SRC: []`, `COL_ONLY_IN_DST: []`) and confirming all `35` target tables started empty (`0` rows) alongside `app_runtime_secrets = 1`.
+- **Transactional Copy Execution**:
+  - Executed an atomic `BEGIN ... COMMIT` load in foreign-key topological parent-before-child order (plus row-level topological ordering for self-referential foreign keys on `skill_catalog.parent_skill_id`, `resume_generations.parent_generation_id`, and `oauth_tokens.predecessor_id`).
+  - Wrapped inserts with `ALTER TABLE ... DISABLE TRIGGER USER` and `ENABLE TRIGGER USER` inside the transaction across the `9` tables holding guard triggers, serialized `json`/`jsonb` columns cleanly, and excluded `public.app_runtime_secrets` so production's encrypted `GITHUB_APP_PRIVATE_KEY` remained untouched.
+- **Verification Evidence**:
+  - Row parity across all `35` copyable tables (`3,034` rows across `21` populated tables, `0` mismatches): `audit_logs` (`990`), `tailored_documents` (`580`), `skills` (`506`), `evidence_items` (`246`), `application_packages` (`207`), `skill_catalog` (`198`), `resume_generations` (`87`), `candidate_skills` (`82`), `resume_studio_revisions` (`38`), `job_applications` (`25`), `resume_studio_documents` (`20`), `projects` (`10`), `project_resources` (`10`), `resources` (`10`), `resume_studio_drafts` (`10`), `resume_studio_proposals` (`6`), `application_approval_tickets` (`2`), `candidates` (`2`), `tenants` (`2`: `vishwanath-nishad-a7da33`, `fresh-5bc82e`), `users` (`2`), and `resumes` (`1`).
+  - Preserved `public.app_runtime_secrets`: `1` row (`GITHUB_APP_PRIVATE_KEY`).
+  - Trigger state verification on `production` `pg_trigger`: `9/9` triggers `tgenabled = 'O'`, `0` disabled.
+  - Decryption compatibility verified with `decryptSecret` (`ENCRYPTION_MASTER_KEY` matching `a8ae6e6ee929`) on copied production rows across `resume_generations.encrypted_payload`, `resume_studio_documents.encrypted_payload`, `resume_studio_drafts.encrypted_content` / `encrypted_source`, `resume_studio_proposals.encrypted_payload`, and `resume_studio_revisions.encrypted_content` (`studio-draft-encrypted/v1`).
+  - Live endpoint checks after copy: `https://aicareershub.tech/livez` (`200`, `status: "ok"`), `https://aicareershub.tech/healthz` (`200`, `status: "healthy"`, `database.latencyMs: 99.42`), `https://aicareershub.tech/` (`200`), and `https://aicareershub.tech/login` (`200`).
+  - Stopped the temporary local PostgreSQL 17 daemon on port `5433`.
+- **Known Limitations**:
+  - Database metadata in `resumes` (`1` row) and encrypted database resume records (`resume_generations`, `resume_studio_*`) were copied and verified, whereas raw local filesystem PDF files under `storage/documents/` referenced by `resumes.storage_key` were not uploaded (Amplify SSR compute filesystem is ephemeral; external object storage is recommended before production resume PDF uploads).
+  - Repository code/migrations remained unchanged apart from this `project.md` ledger update; local git stash `stash@{0}` (`wip-before-amplify-setup`) was preserved untouched.
+
 # AMPLIFY-GEN3-SETUP-001 — AWS Amplify Gen 3 Full-Stack Hosting, Managed PostgreSQL 17, Gemini Developer API, and Cloudflare Custom Domains (2026-12-17)
 
 Status: COMPLETE — Configured, verified locally and in AWS Amplify Gen 3 (`us-east-1`, free `Basic` plan), and deployed live with GitHub CI/CD (`https://github.com/vishu1803/Ai-job-mcp`), Managed PostgreSQL 17, Gemini Developer API (`AI_PROVIDER=gemini-developer`), and Cloudflare custom domains across both `preview` (`https://staging.aicareershub.tech`) and `production` (`https://aicareershub.tech`, with `https://www.aicareershub.tech` `301` redirect).
