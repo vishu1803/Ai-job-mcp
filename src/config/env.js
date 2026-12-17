@@ -4,8 +4,10 @@ import { z } from 'zod';
 import { isTestRunner } from '../utils/test-env.js';
 import { approvalSecretIssues } from './approval-secrets.js';
 import { parseTrustedProxies } from '../security/proxy-policy.js';
+import { applyAmplifySecretsBundle } from './amplify-secrets-bundle.js';
 
 function loadEnvFiles() {
+  applyAmplifySecretsBundle(process.env);
   // Hosted serverless runtimes inject env vars directly; skip workspace .env lookups there.
   if (process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.AMPLIFY_BACKEND_BRANCH_ARN) {
     return;
@@ -113,7 +115,15 @@ export const envSchema = z
     CAREER_HUB_APPROVAL_SECRET: z.string().optional(),
     GITHUB_CLIENT_ID: z.string().optional().default(''),
     GITHUB_CLIENT_SECRET: z.string().optional().default(''),
-    GITHUB_OAUTH_REDIRECT_URI: z.string().default('http://localhost:3000/auth/github/callback'),
+    GITHUB_OAUTH_REDIRECT_URI: z
+      .string()
+      .default(
+        () =>
+          process.env.GITHUB_OAUTH_REDIRECT_URI ||
+          (process.env.APP_URL
+            ? `${process.env.APP_URL}/auth/github/callback`
+            : 'http://localhost:3000/auth/github/callback')
+      ),
     GITHUB_APP_ID: z.coerce.number().int().positive().optional(),
     GITHUB_APP_SLUG: z.string().optional(),
     GITHUB_APP_CLIENT_ID: z.string().optional().default(''),
