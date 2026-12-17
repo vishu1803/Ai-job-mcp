@@ -1,0 +1,13 @@
+# Exclude heavyweight test/local artifacts from CLI source uploads
+output/
+tools/
+tests/
+chrome/
+.tmp-screens/
+.superdesign/
+.claude/
+.remember/
+docs/
+fixtures/
+vercel/
+evaluation/
