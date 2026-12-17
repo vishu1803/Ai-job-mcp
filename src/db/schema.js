@@ -1402,6 +1402,19 @@ export const jobAnalysisSnapshots = pgTable(
   ]
 );
 
+/**
+ * Server-only AES-256-GCM encrypted runtime secrets (e.g. bulky RSA private keys
+ * that exceed serverless 4 KB env variable budgets). Protected with RLS and zero
+ * PostgREST anon/authenticated privileges.
+ */
+export const appRuntimeSecrets = pgTable('app_runtime_secrets', {
+  name: text('name').primaryKey(),
+  encryptedValue: text('encrypted_value').notNull(),
+  keyVersion: text('key_version').notNull().default('v1'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 // ---------------------------------------------------------------------------
 // Consolidated Schema Export
 // ---------------------------------------------------------------------------
@@ -1460,4 +1473,5 @@ export const schema = {
   applicationApprovalTickets,
   applicationExecutions,
   jobAnalysisSnapshots,
+  appRuntimeSecrets,
 };

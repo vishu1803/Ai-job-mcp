@@ -6,6 +6,8 @@ import {
   decodeAmplifySecretsBundle,
   applyAmplifySecretsBundle,
 } from '../../src/config/amplify-secrets-bundle.js';
+import { encryptSecret } from '../../src/security/encryption.js';
+import { hydrateAmplifyRuntimeSecrets } from '../../src/config/runtime-secrets.js';
 
 describe('Amplify Compact Secrets Bundle Codec', () => {
   it('round-trips hex secrets, PKCS#1 RSA private key PEM, and string values cleanly', () => {
@@ -59,5 +61,51 @@ describe('Amplify Compact Secrets Bundle Codec', () => {
     assert.equal(result.applied, 1);
     assert.equal(env.GITHUB_CLIENT_ID, 'explicit-override');
     assert.equal(env.GITHUB_APP_SLUG, 'bundle-slug');
+  });
+
+  it('hydrates and decrypts missing runtime secrets from app_runtime_secrets in Amplify mode', async () => {
+    const masterKey = crypto.randomBytes(32).toString('hex');
+    const { privateKey } = crypto.generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+      privateKeyEncoding: { type: 'pkcs1', format: 'pem' },
+      publicKeyEncoding: { type: 'pkcs1', format: 'pem' },
+    });
+    const encryptedValue = encryptSecret(privateKey, { key: masterKey });
+
+    const mockDatabase = {
+      select() {
+        return {
+          from() {
+            return {
+              where() {
+                return Promise.resolve([{ name: 'GITHUB_APP_PRIVATE_KEY', encryptedValue }]);
+              },
+            };
+          },
+        };
+      },
+    };
+
+    const env = {
+      AMPLIFY_BACKEND_BRANCH_ARN:
+        'arn:aws:amplifygen3:us-east-1:123456789012:app/a/environment/preview/branch/b',
+      AMPLIFY_DATABASE_HOST: 'relay.example.aws',
+      AMPLIFY_DATABASE_PORT: '5432',
+      AMPLIFY_DATABASE_NAME: 'amplify',
+    };
+    const configuration = {
+      ENCRYPTION_MASTER_KEY: masterKey,
+      GITHUB_APP_PRIVATE_KEY: '',
+    };
+
+    const result = await hydrateAmplifyRuntimeSecrets({
+      database: mockDatabase,
+      env,
+      configuration,
+    });
+
+    assert.deepEqual(result.hydrated, ['GITHUB_APP_PRIVATE_KEY']);
+    assert.equal(env.GITHUB_APP_PRIVATE_KEY, privateKey);
+    assert.equal(configuration.GITHUB_APP_PRIVATE_KEY, privateKey);
   });
 });

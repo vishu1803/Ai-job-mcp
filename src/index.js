@@ -1,11 +1,14 @@
 import { buildApp } from './app.js';
 import { config } from './config/env.js';
+import { hydrateAmplifyRuntimeSecrets } from './config/runtime-secrets.js';
 import { logger } from './utils/logger.js';
 
-const app = buildApp();
+let app = null;
 
 async function start() {
   try {
+    await hydrateAmplifyRuntimeSecrets();
+    app = buildApp();
     await app.listen({ port: config.PORT, host: config.HOST });
     logger.info(
       { host: config.HOST, port: config.PORT, env: config.NODE_ENV },
@@ -23,7 +26,9 @@ for (const signal of signals) {
   process.on(signal, async () => {
     logger.info({ signal }, `Received ${signal}, initiating graceful shutdown...`);
     try {
-      await app.close();
+      if (app) {
+        await app.close();
+      }
       logger.info({ signal }, 'Server shutdown completed cleanly.');
       process.exit(0);
     } catch (err) {

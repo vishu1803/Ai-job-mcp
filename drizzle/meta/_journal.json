@@ -197,6 +197,13 @@
       "when": 1792100000001,
       "tag": "0027_resume_studio_generation_link",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797520782762,
+      "tag": "0028_app_runtime_secrets",
+      "breakpoints": true
     }
   ]
 }
