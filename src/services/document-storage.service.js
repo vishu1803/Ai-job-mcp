@@ -7,6 +7,7 @@
 
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { config } from '../config/env.js';
 import { SecurityError, ValidationError } from '../errors/index.js';
@@ -28,7 +29,15 @@ export class DocumentStorageService {
    */
   constructor(options = {}) {
     this.database = options.database || db;
-    this.storageDir = options.storageDir || path.resolve(process.cwd(), 'storage', 'documents');
+    const isServerlessCompute = Boolean(
+      process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.AMPLIFY_BACKEND_BRANCH_ARN
+    );
+    this.storageDir =
+      options.storageDir ||
+      process.env.DOCUMENT_STORAGE_DIR ||
+      (isServerlessCompute
+        ? path.join(os.tmpdir(), 'career-hub-documents')
+        : path.resolve(process.cwd(), 'storage', 'documents'));
     this.s3Provider = options.s3Provider || null;
     const rawKey = options.masterKey || config.ENCRYPTION_MASTER_KEY;
     if (!rawKey) {

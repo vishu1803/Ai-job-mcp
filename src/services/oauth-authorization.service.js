@@ -24,6 +24,7 @@ import {
   tenants,
 } from '../db/schema.js';
 import { config } from '../config/env.js';
+import { getAllowedOAuthResourceUrls } from '../security/public-origins.js';
 import { AuthenticationError, AuthorizationError, ValidationError } from '../errors/index.js';
 import { ROLE_SCOPE_CEILINGS } from './mcp-api-token.service.js';
 import {
@@ -145,11 +146,7 @@ export function canonicalizeResourceUrl(urlStr) {
 /**
  * Canonical allowed MCP resource endpoints for dual-origin local and public staging access.
  */
-export const ALLOWED_OAUTH_RESOURCE_ORIGINS = new Set([
-  'http://localhost:3000/mcp',
-  'http://127.0.0.1:3000/mcp',
-  'https://dev.aicareershub.tech/mcp',
-]);
+export const ALLOWED_OAUTH_RESOURCE_ORIGINS = getAllowedOAuthResourceUrls(config);
 
 /**
  * Checks whether a requested resource matches the expected/configured resource URL.
@@ -164,15 +161,13 @@ export function isMatchingResource(requestedResource, configuredResource) {
   }
   try {
     const canonicalRequested = canonicalizeResourceUrl(requestedResource);
+    const allowedResources = getAllowedOAuthResourceUrls(config);
     if (configuredResource) {
       const canonicalConfigured = canonicalizeResourceUrl(configuredResource);
       if (canonicalRequested === canonicalConfigured) {
         return true;
       }
-      if (
-        ALLOWED_OAUTH_RESOURCE_ORIGINS.has(canonicalRequested) &&
-        ALLOWED_OAUTH_RESOURCE_ORIGINS.has(canonicalConfigured)
-      ) {
+      if (allowedResources.has(canonicalRequested) && allowedResources.has(canonicalConfigured)) {
         return true;
       }
     }

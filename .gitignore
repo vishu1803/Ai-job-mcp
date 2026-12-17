@@ -84,6 +84,11 @@ roadmap.md
 /storage/
 !/storage/.gitkeep
 
+# AWS Amplify Gen 3 local state and build artifacts
+.amplify/
+.secrets/
+amplify.local.json
+
 
 
 # External Tools & Binaries

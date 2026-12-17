@@ -1,6 +1,13 @@
 import { performance } from 'node:perf_hooks';
 import path from 'node:path';
 import { databaseTlsOptions } from './tls-config.js';
+import {
+  isAmplifyDeployedDatabase,
+  isAmplifyLocalDatabase,
+  getAmplifySanitizedDbInfo,
+  getAmplifyPoolConfig,
+  resolveAmplifyLocalPoolConfig,
+} from './amplify-connector.js';
 import dns from 'node:dns';
 import pg from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -26,6 +33,16 @@ const { Pool } = pg;
  * @returns {object} Sanitized connection parameters with zero exposed credentials
  */
 export function parseSanitizedDbUrl(connectionString = config.DATABASE_URL) {
+  if (
+    connectionString === config.DATABASE_URL &&
+    !process.env.DATABASE_URL &&
+    isAmplifyDeployedDatabase()
+  ) {
+    return getAmplifySanitizedDbInfo({
+      poolMin: config.DATABASE_POOL_MIN,
+      poolMax: config.DATABASE_POOL_MAX,
+    });
+  }
   try {
     const parsed = new URL(connectionString);
     return {
@@ -58,6 +75,13 @@ export function parseSanitizedDbUrl(connectionString = config.DATABASE_URL) {
  * @returns {import('pg').PoolConfig} Configured pg Pool options
  */
 export function getPoolConfig(overrides = {}) {
+  if (!overrides.connectionString && !process.env.DATABASE_URL && isAmplifyDeployedDatabase()) {
+    return getAmplifyPoolConfig(overrides, {
+      poolMin: config.DATABASE_POOL_MIN,
+      poolMax: config.DATABASE_POOL_MAX,
+    });
+  }
+
   const tls = databaseTlsOptions({
     connectionString: config.DATABASE_URL,
     ssl: config.DATABASE_SSL,
@@ -131,7 +155,9 @@ export function createDb(poolInstance = pool, dbSchema = schema) {
 /**
  * Default singleton PostgreSQL connection pool instance.
  */
-export let pool = createPool();
+export let pool = isAmplifyLocalDatabase()
+  ? new Pool(await resolveAmplifyLocalPoolConfig())
+  : createPool();
 
 /**
  * Default singleton Drizzle ORM instance.
@@ -196,7 +222,9 @@ export async function closeDatabase(poolInstance = pool) {
     // If the default singleton pool was closed, auto-recreate it so that
     // subsequent imports (e.g. later integration test files) get a working pool.
     if (poolInstance === pool) {
-      pool = createPool();
+      pool = isAmplifyLocalDatabase()
+        ? new Pool(await resolveAmplifyLocalPoolConfig())
+        : createPool();
       db = createDb(pool);
     }
     logger.info('PostgreSQL connection pool drained and closed successfully');

@@ -26,6 +26,7 @@ import { McpAuditService, defaultMcpAuditService } from '../services/mcp-audit.s
 import { validateSession, getSessionCookieOptions } from '../security/session.service.js';
 import { db as defaultDb } from '../db/index.js';
 import { config } from '../config/env.js';
+import { resolvePublicOrigin } from '../security/public-origins.js';
 import { AuthenticationError } from '../errors/index.js';
 import crypto from 'node:crypto';
 import { oauthClients } from '../db/schema.js';
@@ -378,31 +379,8 @@ export async function oauthRoutes(fastify, opts = {}) {
     );
   }
 
-  const ALLOWED_METADATA_ORIGINS = new Set([
-    'http://localhost:3000',
-    'http://127.0.0.1:3000',
-    'https://dev.aicareershub.tech',
-  ]);
-
   function getRequestMetadataOrigin(req, conf) {
-    const forwardedHost = req.headers['x-forwarded-host'];
-    const forwardedProto = req.headers['x-forwarded-proto'];
-    const host =
-      typeof forwardedHost === 'string' ? forwardedHost.split(',')[0].trim() : req.headers.host;
-    const proto =
-      typeof forwardedProto === 'string'
-        ? forwardedProto.split(',')[0].trim()
-        : req.socket?.encrypted
-          ? 'https'
-          : 'http';
-
-    if (host) {
-      const candidate = `${proto}://${host}`;
-      if (ALLOWED_METADATA_ORIGINS.has(candidate)) {
-        return candidate;
-      }
-    }
-    return conf?.OAUTH_ISSUER_URL || conf?.APP_URL || null;
+    return resolvePublicOrigin(req, conf, null);
   }
 
   // ---------------------------------------------------------------------------

@@ -35,7 +35,9 @@
     "db:check": "drizzle-kit check",
     "db:studio": "drizzle-kit studio",
     "db:local:start": "powershell -ExecutionPolicy Bypass -File scripts/start-local-db.ps1",
-    "db:ping": "node scripts/check-db-connection.mjs"
+    "db:ping": "node scripts/check-db-connection.mjs",
+    "db:sync:amplify": "node scripts/sync-amplify-migrations.mjs",
+    "build:amplify": "node scripts/build-amplify.mjs"
   },
   "keywords": [
     "mcp",
@@ -50,6 +52,7 @@
   "author": "Antigravity Team",
   "license": "Apache-2.0",
   "dependencies": {
+    "@aws-amplifygen3/db-js": "^1.0.0",
     "@fastify/compress": "^9.2.0",
     "@fastify/cookie": "^11.1.2",
     "@fastify/multipart": "^10.1.1",
@@ -68,6 +71,8 @@
     "zod-to-json-schema": "^3.25.2"
   },
   "devDependencies": {
+    "@aws-amplifygen3/adapter-nodejs": "^1.0.0",
+    "@aws-amplifygen3/deployment-manifest": "^1.0.0",
     "@eslint/js": "^9.20.0",
     "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.10",
@@ -77,6 +82,7 @@
     "prettier": "^3.5.1"
   },
   "overrides": {
-    "fast-uri": ">=3.1.8"
+    "fast-uri": ">=3.1.8",
+    "tar": ">=8.0.2"
   }
 }

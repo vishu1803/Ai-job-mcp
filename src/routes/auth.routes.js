@@ -24,6 +24,7 @@ import { users, tenants } from '../db/schema.js';
 import { config } from '../config/env.js';
 import { defaultMcpRateLimiter } from '../security/mcp-rate-limiter.js';
 import { extractClientIp } from '../utils/extract-client-ip.js';
+import { firstHeaderToken, getAllowedPublicHostnames } from '../security/public-origins.js';
 
 /**
  * Fastify preHandler hook for pre-auth IP rate limiting.
@@ -56,22 +57,16 @@ async function preAuthRateLimit(req, reply, rateLimiter) {
  * @returns {string} Fully qualified callback URL
  */
 export function getOAuthRedirectUri(req) {
-  const proto = req.headers['x-forwarded-proto'] || (req.protocol === 'https' ? 'https' : 'http');
+  const proto =
+    firstHeaderToken(req.headers['x-forwarded-proto']) ||
+    (req.protocol === 'https' ? 'https' : 'http');
   const host =
-    req.headers['x-forwarded-host'] ||
-    req.headers.host ||
+    firstHeaderToken(req.headers['x-forwarded-host']) ||
+    firstHeaderToken(req.headers.host) ||
     (config.APP_URL ? new URL(config.APP_URL).host : 'localhost:3000');
 
-  // Verify host against safe allowed origins: config.APP_URL host, staging host, or localhost
-  const appHostname = new URL(config.APP_URL).hostname.toLowerCase();
   const incomingHostname = host.split(':')[0].toLowerCase();
-
-  const isAllowedHost =
-    incomingHostname === appHostname ||
-    incomingHostname === 'dev.aicareershub.tech' ||
-    incomingHostname === 'staging.aicareershub.tech' ||
-    incomingHostname === 'localhost' ||
-    incomingHostname === '127.0.0.1';
+  const isAllowedHost = getAllowedPublicHostnames(config).has(incomingHostname);
 
   if (isAllowedHost) {
     return `${proto}://${host}/auth/github/callback`;

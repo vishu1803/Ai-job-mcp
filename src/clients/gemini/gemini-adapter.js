@@ -48,13 +48,24 @@ export class GeminiProviderAdapter extends AiProvider {
    */
   constructor(options = {}) {
     super('gemini', 'Google Gemini');
-    this.apiKey = options.apiKey || process.env.GEMINI_API_KEY || '';
+    this._explicitApiKey = options.apiKey !== undefined;
+    this.apiKey = this._explicitApiKey ? options.apiKey : process.env.GEMINI_API_KEY || '';
     this.sdkClient =
       options.sdkClient || (this.apiKey ? new GoogleGenAI({ apiKey: this.apiKey }) : null);
     this.modelRegistry = options.modelRegistry || defaultModelRegistry;
     this.taskPolicyRegistry = options.taskPolicyRegistry || defaultTaskPolicyRegistry;
     this.auditService = options.auditService || defaultMcpAuditService;
     this.logger = options.logger || defaultLogger;
+  }
+
+  _getOrInitClient(options = {}) {
+    if (options.sdkClient) return options.sdkClient;
+    if (this.sdkClient) return this.sdkClient;
+    if (!this._explicitApiKey && !this.apiKey && process.env.GEMINI_API_KEY) {
+      this.apiKey = process.env.GEMINI_API_KEY;
+      this.sdkClient = new GoogleGenAI({ apiKey: this.apiKey });
+    }
+    return this.sdkClient;
   }
 
   /**
@@ -108,7 +119,7 @@ export class GeminiProviderAdapter extends AiProvider {
     const execConfig = this._resolveExecutionConfig(request);
     const promptEnvelope = buildGeminiPromptEnvelope(request);
 
-    const client = options.sdkClient || this.sdkClient;
+    const client = this._getOrInitClient(options);
     if (!client) {
       throw normalizeGeminiError(
         new Error('GEMINI_API_KEY is not configured and no sdkClient was provided.'),
@@ -126,6 +137,7 @@ export class GeminiProviderAdapter extends AiProvider {
           systemInstruction: promptEnvelope.systemInstruction,
           temperature: execConfig.temperature,
           maxOutputTokens: execConfig.maxOutputTokens,
+          ...(options.signal ? { abortSignal: options.signal } : {}),
           ...(options.configOverride || {}),
         };
 
@@ -360,7 +372,7 @@ export class GeminiProviderAdapter extends AiProvider {
     }
 
     const geminiTools = toGeminiTools(providedTools);
-    const client = options.sdkClient || this.sdkClient;
+    const client = this._getOrInitClient(options);
     if (!client) {
       throw normalizeGeminiError(
         new Error('GEMINI_API_KEY is not configured and no sdkClient was provided.'),
@@ -534,6 +546,7 @@ export class GeminiProviderAdapter extends AiProvider {
    */
   async validateHealth() {
     const start = Date.now();
+    this._getOrInitClient();
     if (!this.apiKey && !this.sdkClient) {
       return {
         healthy: false,

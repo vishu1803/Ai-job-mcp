@@ -140,6 +140,7 @@ export default [
       'node_modules/',
       'dist/',
       'build/',
+      '.amplify/',
       'coverage/',
       '.git/',
       'scratch/',

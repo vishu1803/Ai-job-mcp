@@ -1,0 +1,23 @@
+{
+  "name": "antigravity-career-hub",
+  "deploy": {
+    "install": "npm ci",
+    "build": "npm run build:amplify",
+    "output_directory": ".amplify",
+  },
+  "backend": {
+    "database": {
+      "maxBackendCapacityUnits": 1,
+      "backupRetentionDays": 1,
+    },
+  },
+  "cache_key": {
+    "cookies": {
+      "include": ["*"],
+    },
+  },
+  "env": {
+    "production": {},
+    "preview": {},
+  },
+}

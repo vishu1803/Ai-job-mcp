@@ -1,40 +1,44 @@
 import dotenv from 'dotenv';
-import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 import { isTestRunner } from '../utils/test-env.js';
 import { approvalSecretIssues } from './approval-secrets.js';
 import { parseTrustedProxies } from '../security/proxy-policy.js';
 
-// Load base .env if present
-dotenv.config();
-
-// Load explicit environment file if specified (e.g., ENV_FILE=.env.staging.local or APP_ENV=staging)
-const appEnv = process.env.APP_ENV;
-const explicitEnvFile = process.env.ENV_FILE;
-
-if (explicitEnvFile) {
-  const customEnvPath = resolve(process.cwd(), explicitEnvFile);
-  if (existsSync(customEnvPath)) {
-    dotenv.config({ path: customEnvPath, override: true });
+function loadEnvFiles() {
+  // Hosted serverless runtimes inject env vars directly; skip workspace .env lookups there.
+  if (process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.AMPLIFY_BACKEND_BRANCH_ARN) {
+    return;
   }
-} else if (appEnv) {
-  const appEnvPath = resolve(process.cwd(), `.env.${appEnv}.local`);
-  if (existsSync(appEnvPath)) {
-    dotenv.config({ path: appEnvPath, override: true });
-  } else {
-    const appEnvFallback = resolve(process.cwd(), `.env.${appEnv}`);
-    if (existsSync(appEnvFallback)) {
-      dotenv.config({ path: appEnvFallback, override: true });
+
+  // Load base .env if present
+  dotenv.config();
+
+  // Load explicit environment file if specified (e.g., ENV_FILE=.env.staging.local or APP_ENV=staging)
+  const appEnv = process.env.APP_ENV;
+  const explicitEnvFile = process.env.ENV_FILE;
+
+  if (explicitEnvFile) {
+    dotenv.config({ path: resolve(process.cwd(), explicitEnvFile), override: true });
+    return;
+  }
+
+  if (appEnv) {
+    const localResult = dotenv.config({
+      path: resolve(process.cwd(), `.env.${appEnv}.local`),
+      override: true,
+    });
+    if (localResult.error?.code === 'ENOENT') {
+      dotenv.config({ path: resolve(process.cwd(), `.env.${appEnv}`), override: true });
     }
+    return;
   }
-} else {
+
   // Load .env.local if present with override priority for local development
-  const envLocalPath = resolve(process.cwd(), '.env.local');
-  if (existsSync(envLocalPath)) {
-    dotenv.config({ path: envLocalPath, override: true });
-  }
+  dotenv.config({ path: resolve(process.cwd(), '.env.local'), override: true });
 }
+
+loadEnvFiles();
 
 /**
  * @typedef {Object} AppConfig
@@ -122,6 +126,8 @@ export const envSchema = z
       .default(
         () => process.env.GITHUB_WEBHOOK_SECRET || process.env.GITHUB_APP_WEBHOOK_SECRET || ''
       ),
+    AI_PROVIDER: z.string().optional(),
+    GEMINI_API_KEY: z.string().optional().default(''),
     SESSION_COOKIE_NAME: z.string().default('career_hub_session'),
     SESSION_COOKIE_SECRET: z
       .string()
